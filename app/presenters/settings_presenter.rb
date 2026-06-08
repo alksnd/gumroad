@@ -55,6 +55,7 @@ class SettingsPresenter
       currencies: currency_choices.map { |name, code| { name:, code: } },
       user: {
         email: seller.form_email,
+        username: seller.read_attribute(:username).to_s,
         support_email: seller.support_email,
         locale: seller.locale,
         timezone: seller.timezone,

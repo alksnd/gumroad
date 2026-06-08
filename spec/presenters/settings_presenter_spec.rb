@@ -75,6 +75,7 @@ describe SettingsPresenter do
         currencies: CURRENCY_CHOICES.map { |k, v| { name: v[:display_format], code: k } },
         user: {
           email: seller.form_email,
+          username: "seller",
           support_email: seller.support_email,
           locale: seller.locale,
           timezone: seller.timezone,
@@ -159,6 +160,16 @@ describe SettingsPresenter do
 
       it "returns `user.has_unconfirmed_email` as true" do
         expect(presenter.main_props[:user][:has_unconfirmed_email]).to be(true)
+      end
+    end
+
+    context "when user does not have a persisted username" do
+      before do
+        seller.update_column(:username, nil)
+      end
+
+      it "returns an empty username" do
+        expect(presenter.main_props[:user][:username]).to eq("")
       end
     end
 
@@ -272,7 +283,7 @@ describe SettingsPresenter do
     let!(:third_party_analytic) { create(:third_party_analytic, user: seller) }
 
     it "returns the correct props" do
-      expect(presenter.third_party_analytics_props).to eq({
+      expect(presenter.third_party_analytics_props).to eq(
         disable_third_party_analytics: false,
         google_analytics_id: "",
         facebook_pixel_id: "",
@@ -287,7 +298,7 @@ describe SettingsPresenter do
           code: third_party_analytic.analytics_code,
           product: third_party_analytic.link.unique_permalink,
         }]
-      })
+      )
     end
 
     context "when attributes are set" do

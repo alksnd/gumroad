@@ -30,6 +30,26 @@ describe Settings::ProfileController, :vcr, type: :controller, inertia: true do
       actual_props = inertia.props.slice(*expected_props.keys)
       expect(actual_props).to eq(expected_props)
     end
+
+    it "includes read-only preview props and owner-only editable profile props" do
+      product = create(:product, user: seller)
+      section = create(:seller_profile_products_section, seller:, shown_products: [product.id])
+      seller.seller_profile.update!(json_data: { tabs: [{ name: "", sections: [section.id] }] })
+
+      get :show
+
+      expect(inertia.props[:creator_profile][:can_edit]).to eq(false)
+      expect(inertia.props).not_to have_key(:products)
+      expect(inertia.props[:sections].sole).not_to have_key(:shown_products)
+
+      expect(inertia.props[:editable_profile][:creator_profile][:can_edit]).to eq(true)
+      expect(inertia.props[:editable_profile][:products]).to include({ id: product.external_id, name: product.name })
+      expect(inertia.props[:editable_profile][:sections].sole).to include(
+        header: section.header || "",
+        hide_header: section.hide_header?,
+        shown_products: [product.external_id],
+      )
+    end
   end
 
   describe "PUT update" do
@@ -39,31 +59,26 @@ describe Settings::ProfileController, :vcr, type: :controller, inertia: true do
     end
 
     it "submits the form successfully" do
-      put :update, params: { user: { name: "New name", username: "gum" } }
+      put :update, params: { user: { name: "New name" } }
       expect(response).to redirect_to(settings_profile_path)
       expect(response).to have_http_status :see_other
       expect(flash[:notice]).to eq("Changes saved!")
       expect(seller.reload.name).to eq("New name")
-      expect(seller.username).to eq("gum")
     end
 
-    it "converts a blank username to nil" do
-      seller.username = "oldusername"
-      seller.save
+    it "does not allow profile design fields to be updated from profile settings" do
+      seller.seller_profile.update!(background_color: "#ffffff", highlight_color: "#ff90e8", font: "ABC Favorit")
 
-      expect { put :update, params: { user: { username: "" } } }.to change {
-        seller.reload.read_attribute(:username)
-      }.from("oldusername").to(nil)
+      put :update, params: { seller_profile: { background_color: "#000000", highlight_color: "#009a49", font: "Roboto Mono" } }
+
       expect(response).to redirect_to(settings_profile_path)
       expect(response).to have_http_status :see_other
       expect(flash[:notice]).to eq("Changes saved!")
-    end
-
-    it "performs model validations" do
-      put :update, params: { user: { username: "ab" } }
-      expect(response).to redirect_to(settings_profile_path)
-      expect(response).to have_http_status :found
-      expect(flash[:alert]).to eq("Username is too short (minimum is 3 characters)")
+      expect(seller.reload.seller_profile).to have_attributes(
+        background_color: "#ffffff",
+        highlight_color: "#ff90e8",
+        font: "ABC Favorit",
+      )
     end
 
     describe "when the user has not confirmed their email address" do
